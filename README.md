@@ -52,6 +52,38 @@ func main() {
 | **mars-instruct** | **22.05kHz** | Optimized for instruction-following and nuance control. |
 | **mars-flash** | **22.05kHz** | Low-latency model optimized for real-time applications and conversational AI. |
 
+#### TTS request options
+
+`c.TextToSpeech.Tts(...)` accepts the core request fields plus optional controls for model behavior and output format:
+
+| Field | Description |
+| :--- | :--- |
+| `Text` | Text to synthesize. For MARS Instruct, you can include inline emotion or pacing tags. |
+| `Language` | Locale such as `cambai.CreateStreamTtsRequestPayloadLanguageEnUs`. |
+| `VoiceID` | Voice profile ID from the voice list APIs. |
+| `SpeechModel` | Model to use, such as `MarsPro`, `MarsInstruct`, or `MarsFlash`. |
+| `UserInstructions` | Adds style, tone, pronunciation, or delivery guidance for the request. Available only with MARS Instruct. |
+| `OutputConfiguration` | Output settings such as audio format, duration, and enhancement. |
+| `VoiceSettings` | Voice behavior controls such as reference enhancement or accent preservation. |
+| `InferenceOptions` | Advanced generation controls for supported models. |
+| `EnhanceNamedEntitiesPronunciation` | Improves pronunciation for names and other named entities when supported. |
+
+```go
+resp, err := c.TextToSpeech.Tts(
+    context.Background(),
+    &cambai.CreateStreamTtsRequestPayload{
+        Text:             "Great to meet you!",
+        VoiceID:          147320,
+        Language:         cambai.CreateStreamTtsRequestPayloadLanguageEnUs,
+        SpeechModel:      cambai.CreateStreamTtsRequestPayloadSpeechModelMarsInstruct.Ptr(),
+        UserInstructions: cambai.String("Speak in a warm, friendly tone"),
+        OutputConfiguration: &cambai.StreamTtsOutputConfiguration{
+            Format: cambai.OutputFormatWav.Ptr(),
+        },
+    },
+)
+```
+
 ### 1. Text-to-Speech (TTS)
 
 Generate and stream speech in real-time. This example uses the high-fidelity `mars-pro` model.
