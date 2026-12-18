@@ -151,6 +151,109 @@ func main() {
 }
 ```
 
+#### Agentic dubbing
+
+Set `Mode` to `agentic` to have an AI dubbing agent translate, voice, review and render the video. Omit `Mode` for the existing standard pipeline, or set it to `standard`. `Prompt` is optional direction used only in agentic mode; it does not replace `TargetLanguage` or `TargetLanguages`, one of which is required for agentic dubbing.
+
+Agentic task IDs start with `agent_`. Poll the same status endpoint until `SUCCESS`, then fetch the result with the run ID. Agentic dubbing can take minutes even for a short clip. A run ID may appear while the status is still `PENDING`; wait for `SUCCESS` before fetching the final result. Status `message` can be an object containing `side`, `detail` and `agent`.
+
+The example fetches the result over HTTP because the existing `GetDubbedRunInfo` client formats its run-ID pointer rather than its value into the URL. That unrelated client bug is unchanged here.
+
+```go
+package main
+
+import (
+    "context"
+    "encoding/json"
+    "fmt"
+    "net/http"
+    "os"
+    "strconv"
+    "time"
+    "github.com/camb-ai/cambai-go-sdk"
+    "github.com/camb-ai/cambai-go-sdk/client"
+    "github.com/camb-ai/cambai-go-sdk/option"
+)
+
+func main() {
+    c := client.NewClient(option.WithAPIKey(os.Getenv("CAMB_API_KEY")))
+    ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+    defer cancel()
+
+    resp, err := c.Dub.EndToEndDubbing(ctx, &cambai.EndToEndDubbingRequestPayload{
+        VideoURL:        "https://example.com/video.mp4",
+        SourceLanguage:  cambai.LanguagesEnUs,
+        TargetLanguages: []cambai.Languages{cambai.LanguagesHiIn},
+        Mode:            cambai.EndToEndDubbingRequestPayloadModeAgentic.Ptr(),
+        Prompt:          cambai.String("Keep the tone formal."),
+    })
+    if err != nil {
+        fmt.Println("Create failed:", err)
+        return
+    }
+    if resp == nil || resp.TaskID == nil || *resp.TaskID == "" {
+        fmt.Println("Create returned no task ID.")
+        return
+    }
+
+    for {
+        status, err := c.Dub.GetEndToEndDubbingStatus(ctx, *resp.TaskID, nil)
+        if err != nil {
+            fmt.Println("Poll failed:", err)
+            return
+        }
+        if status == nil {
+            fmt.Println("Poll returned no status.")
+            return
+        }
+        switch status.Status {
+        case cambai.TaskStatusPending:
+            select {
+            case <-ctx.Done():
+                fmt.Println("Polling stopped:", ctx.Err())
+                return
+            case <-time.After(10 * time.Second):
+            }
+        case cambai.TaskStatusError:
+            fmt.Printf("Dubbing failed: %s\n", status)
+            return
+        case cambai.TaskStatusSuccess:
+            if status.RunID == nil {
+                fmt.Println("Dubbing succeeded but returned no run ID.")
+                return
+            }
+            req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+                "https://client.camb.ai/apis/dub-result/"+strconv.Itoa(*status.RunID), nil)
+            if err != nil {
+                fmt.Println("Result request failed:", err)
+                return
+            }
+            req.Header.Set("x-api-key", os.Getenv("CAMB_API_KEY"))
+            res, err := http.DefaultClient.Do(req)
+            if err != nil {
+                fmt.Println("Result failed:", err)
+                return
+            }
+            defer res.Body.Close()
+            if res.StatusCode != http.StatusOK {
+                fmt.Println("Result failed:", res.Status)
+                return
+            }
+            var result interface{}
+            if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+                fmt.Println("Result decoding failed:", err)
+                return
+            }
+            fmt.Printf("Dubbing result: %+v\n", result)
+            return
+        default:
+            fmt.Printf("Unexpected status: %s\n", status.Status)
+            return
+        }
+    }
+}
+```
+
 ### 3. Text-to-Voice (Generative Voice)
 
 Create a unique new voice from a description.
