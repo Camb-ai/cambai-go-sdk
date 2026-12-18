@@ -21,6 +21,30 @@ type EndToEndDubbingRequestPayload struct {
 	AddOutputAsAnAudioTrack *bool       `json:"add_output_as_an_audio_track,omitempty" url:"add_output_as_an_audio_track,omitempty"`
 	ChosenDictionaries      []int       `json:"chosen_dictionaries,omitempty" url:"chosen_dictionaries,omitempty"`
 	AiOptimization          *bool       `json:"ai_optimization,omitempty" url:"ai_optimization,omitempty"`
+	Mode                    *EndToEndDubbingRequestPayloadMode `json:"mode,omitempty" url:"mode,omitempty"`
+	Prompt                  *string     `json:"prompt,omitempty" url:"prompt,omitempty"`
+}
+
+type EndToEndDubbingRequestPayloadMode string
+
+const (
+	EndToEndDubbingRequestPayloadModeStandard EndToEndDubbingRequestPayloadMode = "standard"
+	EndToEndDubbingRequestPayloadModeAgentic  EndToEndDubbingRequestPayloadMode = "agentic"
+)
+
+func NewEndToEndDubbingRequestPayloadModeFromString(s string) (EndToEndDubbingRequestPayloadMode, error) {
+	switch s {
+	case "standard":
+		return EndToEndDubbingRequestPayloadModeStandard, nil
+	case "agentic":
+		return EndToEndDubbingRequestPayloadModeAgentic, nil
+	}
+	var t EndToEndDubbingRequestPayloadMode
+	return "", fmt.Errorf("%s is not a valid %T", s, t)
+}
+
+func (e EndToEndDubbingRequestPayloadMode) Ptr() *EndToEndDubbingRequestPayloadMode {
+	return &e
 }
 
 type DubbedOutputInAltFormatRequestPayload struct {
